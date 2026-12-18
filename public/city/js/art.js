@@ -638,7 +638,7 @@
 		const key = `z${kind}_${lvl}_${style}_${v}`;
 		const hgt = G.ZONE_H[lvl] * (style >= 2 ? 1.25 : 1.2) + 60;
 		return G.sprite(key, 1, 1, hgt, (ctx, A) => {
-			if (kind === 2) resBuilding(A, lvl, style, v);
+			if (kind === 2) (G.drawRes || resBuilding)(A, lvl, style, v);
 			else if (kind === 3) comBuilding(A, lvl, style, v);
 			else indBuilding(A, lvl, style, v);
 		}, kind * 1000 + lvl * 100 + style * 10 + v);
@@ -1082,6 +1082,7 @@
 
 	// ================= 2×2 大型建築 =================
 	function bigBuilding(A, kind, lvl, style, v) {
+		if (kind === 2 && G.drawResBig && G.drawResBig(A, lvl, style, v)) return;
 		const R = A.R, ctx = A.ctx, P = A.P;
 		const H = G.ZONE_H[lvl] * (1.1 + R() * 0.35);
 		if (kind === 4) {
@@ -1202,6 +1203,7 @@
 		const [ax, ay] = P(cu, cv, z + 60); ctx.fillStyle = G.glow('#ff3030'); ctx.beginPath(); ctx.arc(ax, ay, 1.4, 0, 7); ctx.fill();
 		A.track(t.u0, t.v0, t.u1, t.v1, z + 30);
 	}
+	G.artLib = { roof, gableRoof, hipRoof, lawn, pave, tower, cornice, lobby, futureCrown, glowBands, PAL, pick };
 	// 2×2 合併判定：對齊偶數格、四格同類型且都 ≥4 級（不需存檔欄位）
 	G.bigAt = function (S, x, y) {
 		const N = G.N;

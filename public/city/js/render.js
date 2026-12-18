@@ -218,7 +218,7 @@
 						if (big) {
 							if (x === big.x + 1 && y === big.y + 1) drawSpr(G.drawZoneBig(big.k, big.lvl, big.style, big.v), big.x, big.y);
 						} else {
-							drawSpr(G.drawZone(k, l, style, S.vr[i] % 3), x, y);
+							drawSpr(G.drawZone(k, l, style, zoneVar(S, i, x, y)), x, y);
 							const ch = G.chimneyOf(k, l, style);
 							if (ch && z > 0.35) smokes.push([x, y, ch]);
 						}
@@ -285,6 +285,9 @@
 		x.drawImage(sp.c, 0, 0, c2.width, c2.height);
 		return (sp.lo = c2);
 	}
+	// 住宅有 6 種變化：存檔裡的 vr(0..2) 加上座標雜湊，不改存檔格式
+	function zoneVar(S, i, x, y) { return S.kind[i] === K.R ? S.vr[i] % 3 + 3 * ((G.hash(x, y, 17) * 2) | 0) : S.vr[i] % 3; }
+	G.zoneVar = zoneVar;
 	function waterMask(S, x, y) {
 		const land = (a, b) => a >= 0 && b >= 0 && a < N && b < N && S.terr[b * N + a] !== 1;
 		return (land(x + 1, y) ? 1 : 0) | (land(x, y + 1) ? 2 : 0) | (land(x - 1, y) ? 4 : 0) | (land(x, y - 1) ? 8 : 0);
@@ -342,7 +345,7 @@
 					if (!l) continue;
 					const big = l >= 4 ? G.bigAt(S, x, y) : null;
 					if (big) { if (x === big.x + 1 && y === big.y + 1) add(G.drawZoneBig(big.k, big.lvl, big.style, big.v), big.x, big.y); }
-					else add(G.drawZone(k, l, G.STYLE_OF_ERA[S.bera[i]], S.vr[i] % 3), x, y);
+					else add(G.drawZone(k, l, G.STYLE_OF_ERA[S.bera[i]], zoneVar(S, i, x, y)), x, y);
 				} else if (k === K.S) {
 					const st = G.structAt(S, x, y);
 					if (st) { const b = G.B[st.type]; if (x === st.x + b.w - 1 && y === st.y + b.h - 1) add(G.drawStruct(st.type), st.x, st.y); }

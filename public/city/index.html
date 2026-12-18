@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>千年之城</title>
+<meta name="claude:search" content="千年之城是一款繁體中文的等角 2.5D 城市建造模擬網頁遊戲，類似模擬城市。玩家鋪設道路、劃分住宅商業工業區、興建發電廠與公共服務，讓城市從 1900 年的燃煤時代一路發展到西元 3000 年的戴森球時代。內含 AI 自動市長、市長特權面板、示範大城市與自動存檔，手機橫放也能操作。">
+<meta name="theme-color" content="#14202c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--hud:rgba(16,26,38,.86);--hud2:rgba(28,42,58,.92);--line:rgba(255,255,255,.12);--ink:#eef4f8;--mute:#9fb2c2;--acc:#ffb84a;--acc2:#38d0ff;--red:#e5484d;--green:#46c37b;
+--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1620;color:var(--ink);font:15px/1.4 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+.scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.scroll::-webkit-scrollbar{display:none}
+/* 上方列 */
+#topS{display:flex;gap:6px;align-items:center;flex:1}#topF{display:flex;gap:6px;flex:none;padding-left:6px;border-left:1px solid var(--line)}
+#top{position:fixed;top:0;left:0;right:0;padding:calc(6px + var(--safe-t)) calc(8px + var(--safe-r)) 6px calc(8px + var(--safe-l));display:flex;gap:6px;align-items:center;background:linear-gradient(var(--hud),rgba(16,26,38,.72));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);z-index:10;white-space:nowrap}
+.chip{display:flex;align-items:center;gap:6px;height:38px;padding:0 10px;border-radius:10px;background:rgba(255,255,255,.06);flex:none}
+.chip b{font-weight:700}.chip small{color:var(--mute);font-size:12px}
+.city{font-weight:900;font-size:15px;max-width:9em;overflow:hidden;text-overflow:ellipsis}
+.tbtn{height:38px;min-width:44px;padding:0 10px;border-radius:10px;background:rgba(255,255,255,.08);font-weight:700;flex:none}
+.tbtn.on{background:var(--acc);color:#1c1405}
+.tbtn:active{transform:scale(.96)}
+#speed{display:flex;gap:3px;flex:none;background:rgba(0,0,0,.25);padding:3px;border-radius:12px}
+#speed .tbtn{min-width:42px;height:32px;padding:0 6px}
+#ai.on{background:linear-gradient(135deg,#38d0ff,#7a6bff);color:#fff}
+#restart{background:var(--red);color:#fff;font-weight:900;padding:0 14px}
+.rci{display:flex;gap:4px;align-items:flex-end;height:32px}.rci>div{display:flex;flex-direction:column;justify-content:flex-end;height:32px}
+.rci i{display:block;width:8px;border-radius:2px;background:#666;position:relative}
+.rci span{font-size:10px;color:var(--mute);display:block;text-align:center;width:8px}
+/* 小地圖 */
+#mini{position:fixed;right:calc(8px + var(--safe-r));top:calc(58px + var(--safe-t));width:168px;height:84px;border-radius:12px;background:rgba(10,18,26,.7);border:1px solid var(--line);z-index:9;touch-action:none}
+#mini canvas{width:100%;height:100%;display:block}
+/* 下方列 */
+#bottom{position:fixed;left:0;right:0;bottom:0;z-index:10;padding-bottom:var(--safe-b);background:linear-gradient(rgba(16,26,38,.75),var(--hud));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+#items{display:flex;gap:8px;padding:8px calc(10px + var(--safe-r)) 4px calc(10px + var(--safe-l));scroll-snap-type:x proximity}
+#items:empty{display:none}
+.item{flex:none;width:104px;height:92px;border-radius:12px;background:var(--hud2);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:4px 4px 5px;position:relative;scroll-snap-align:start;overflow:hidden}
+.item img{position:absolute;top:0;left:50%;transform:translateX(-50%);width:80px;height:58px;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+.item .nm{font-size:13px;font-weight:700;line-height:1.15;text-align:center;z-index:1;text-shadow:0 1px 2px #000}
+.item .ct{font-size:11.5px;color:var(--acc);z-index:1}
+.item.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset;background:#2c3a2a}
+.item.lock{opacity:.45}
+.item.lock .ct{color:var(--mute)}
+.item .sw{position:absolute;inset:6px 10px 40px;border-radius:8px}
+#cats{display:flex;gap:6px;padding:4px calc(10px + var(--safe-r)) 8px calc(10px + var(--safe-l))}
+.cat{flex:none;height:40px;padding:0 14px;border-radius:20px;background:rgba(255,255,255,.07);font-weight:700;font-size:14.5px}
+.cat.sel{background:var(--acc);color:#1c1405}
+.cat.dz{color:#ff8a8a}.cat.dz.sel{background:var(--red);color:#fff}
+/* 提示 */
+#hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + var(--safe-b));background:rgba(10,16,24,.85);padding:6px 14px;border-radius:20px;font-size:13px;z-index:8;pointer-events:none;transition:opacity .3s;white-space:nowrap}
+#toasts{position:fixed;left:50%;top:calc(60px + var(--safe-t));transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:30;pointer-events:none;align-items:center}
+.toast{background:rgba(14,22,32,.94);border:1px solid var(--line);padding:8px 16px;border-radius:12px;font-size:14px;animation:tin .25s ease-out;max-width:80vw}
+.toast.good{border-color:var(--green)}.toast.bad{border-color:var(--red)}.toast.era{border-color:var(--acc);font-weight:700}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
+/* 面板 */
+#panel{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);padding:calc(10px + var(--safe-t)) calc(10px + var(--safe-r)) calc(10px + var(--safe-b)) calc(10px + var(--safe-l))}
+#panel.open{display:flex}
+.sheet{width:min(760px,100%);max-height:100%;overflow:auto;background:#152230;border:1px solid var(--line);border-radius:16px;padding:14px 16px 18px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.sheet h2{margin:0;font-size:22px;font-weight:900}
+.shead{display:flex;align-items:center;gap:10px;margin-bottom:10px;position:sticky;top:-14px;background:#152230;padding:6px 0;z-index:2}
+.shead .x{margin-left:auto;width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.08);font-size:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.card{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:10px}
+.card h3{margin:0 0 6px;font-size:15px}
+.big{font-size:22px;font-weight:900}
+.btn{min-height:44px;padding:0 14px;border-radius:11px;background:rgba(255,255,255,.1);font-weight:700}
+.btn.p{background:var(--acc);color:#1c1405}.btn.r{background:var(--red);color:#fff}.btn.b{background:#2e7bd6;color:#fff}.btn.g{background:var(--green);color:#082010}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mute{color:var(--mute);font-size:13px}
+.bar{height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}.bar i{display:block;height:100%;border-radius:4px}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.sw2{width:54px;height:30px;border-radius:15px;background:#3a4856;position:relative;flex:none}
+.sw2::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.sw2.on{background:var(--green)}.sw2.on::after{left:27px}
+.era{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);margin-bottom:6px}
+.era .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#33404c;font-weight:900;flex:none}
+.era.done .n{background:var(--green);color:#082010}.era.cur .n{background:var(--acc);color:#1c1405}
+.slot{display:flex;gap:10px;align-items:center;padding:12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);margin-bottom:8px;flex-wrap:wrap}
+.slot.act{border-color:var(--acc)}
+#confirm{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}
+#confirm.open{display:flex}
+#confirm .sheet{width:min(420px,92vw);text-align:center}
+#info{position:fixed;z-index:20;left:calc(10px + var(--safe-l));top:calc(58px + var(--safe-t));width:250px;background:rgba(16,26,38,.94);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:none;font-size:13.5px}
+#info.open{display:block}
+#info h3{margin:0 0 4px;font-size:16px}
+#loading{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#21405a,#0b1520);gap:12px}
+#loading h1{margin:0;font-size:44px;font-weight:900;letter-spacing:.06em;background:linear-gradient(#fff,#ffd28a);-webkit-background-clip:text;background-clip:text;color:transparent}
+#loading p{margin:0;color:var(--mute)}
+@media (max-height:430px){#mini{width:132px;height:66px;top:calc(52px + var(--safe-t))}.item{width:92px;height:76px}.item img{width:56px;height:42px}#top{padding-top:calc(4px + var(--safe-t));padding-bottom:4px}.chip,.tbtn{height:34px}.cat{height:36px}#hint{bottom:calc(126px + var(--safe-b))}}
+@media (max-width:600px) and (orientation:portrait){#mini{display:none}}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="城市畫面"></canvas>
+<div id="loading"><h1>千年之城</h1><p id="loadmsg">正在繪製城市…</p></div>
+
+<div id="top"><div id="topS" class="scroll">
+	<button class="chip city" id="cityName" title="切換城市與存檔">我的城市</button>
+	<div class="chip"><small id="date">1900年1月</small></div>
+	<div class="chip"><small>資金</small><b id="money">$0</b></div>
+	<div class="chip"><small>人口</small><b id="pop">0</b></div>
+	<div class="chip"><small>幸福</small><b id="happy">60</b></div>
+	<div class="chip" title="住宅/商業/工業需求"><div class="rci" id="rci"></div></div>
+	<div id="speed">
+		<button class="tbtn" data-sp="0" aria-label="暫停">❚❚</button>
+		<button class="tbtn on" data-sp="1">1×</button>
+		<button class="tbtn" data-sp="3">3×</button>
+		<button class="tbtn" data-sp="5">5×</button>
+		<button class="tbtn" data-sp="10">10×</button>
+	</div>
+	<button class="tbtn" data-panel="priv" style="color:#ffd27a">市長特權</button>
+	<button class="tbtn" data-panel="budget">預算</button>
+	<button class="tbtn" data-panel="tech">科技</button>
+	<button class="tbtn" data-panel="stats">統計</button>
+	<button class="tbtn" data-panel="layers">圖層</button>
+	<button class="tbtn" data-panel="saves">存檔</button>
+	<button class="tbtn" data-panel="settings">設定</button>
+</div>
+	<div id="topF"><button class="tbtn" id="ai">AI 市長：關</button><button class="tbtn" id="restart">重新開始</button></div>
+</div>
+
+<div id="mini"><canvas id="minic" width="200" height="100"></canvas></div>
+<div id="info"></div>
+<div id="hint">單指拖曳移動地圖・雙指縮放</div>
+<div id="toasts" aria-live="polite"></div>
+
+<div id="bottom">
+	<div id="items" class="scroll"></div>
+	<div id="cats" class="scroll"></div>
+</div>
+
+<div id="panel"><div class="sheet" id="sheet"></div></div>
+<div id="confirm"><div class="sheet"><h2 id="cfT">確定？</h2><p id="cfM" class="mute" style="font-size:15px"></p><div class="row" style="justify-content:center"><button class="btn" id="cfNo">取消</button><button class="btn r" id="cfYes">確定</button></div></div></div>
+
+<script src="js/core.js"></script>
+<script src="js/art.js"></script>
+<script src="js/art2.js"></script>
+<script src="js/world.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

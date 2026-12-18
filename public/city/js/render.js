@@ -159,7 +159,7 @@
 
 		// 可見範圍（以 s=x+y 與 d=x-y 表示）
 		const [wx0, wy0] = G.toWorld(0, 0), [wx1, wy1] = G.toWorld(W, H);
-		const sMin = Math.floor((wy0 / (TH / 2))) - 2, sMax = Math.ceil(wy1 / (TH / 2) + 22 / Math.max(z, 0.3));
+		const sMin = Math.floor((wy0 / (TH / 2))) - 2, sBot = Math.ceil(wy1 / (TH / 2)) + 2, sMax = sBot + Math.ceil(30 / Math.max(z, 0.3));
 		const dMin = Math.floor(wx0 / (TW / 2)) - 3, dMax = Math.ceil(wx1 / (TW / 2)) + 3;
 		const ox = W / 2 - cam.x * z, oy = H / 2 - cam.y * z;
 		const tws = 1 / SS * z;
@@ -170,23 +170,26 @@
 		const ov = G.view.overlay;
 
 		// ---- 第一趟：地面 ----
+		const useLo = z * DPR < 1.15;
 		const drawSpr = (sp, tx, ty) => {
 			const [ix, iy] = [(tx - ty) * TW / 2, (tx + ty) * TH / 2];
-			ctx.drawImage(sp.c, ox + (ix - sp.ox) * z, oy + (iy - sp.oy) * z, sp.c.width * tws, sp.c.height * tws);
+			ctx.drawImage(useLo ? lowRes(sp) : sp.c, ox + (ix - sp.ox) * z, oy + (iy - sp.oy) * z, sp.c.width * tws, sp.c.height * tws);
 		};
-		const sm = Math.max(0, sMin), sM = Math.min(2 * N - 2, sMax - 22);
+		const sm = Math.max(0, sMin), sM = Math.min(2 * N - 2, sBot);
 		for (let s = sm; s <= sM + 2; s++) {
 			const x0 = Math.max(0, s - (N - 1), Math.ceil((s + dMin) / 2)), x1 = Math.min(N - 1, s, Math.floor((s + dMax) / 2));
 			for (let x = x0; x <= x1; x++) {
 				const y = s - x, i = y * N + x;
 				const t = S.terr[i], k = S.kind[i];
 				if (k === K.ROAD) drawSpr(G.drawRoad(G.roadMask(S, x, y), roadStyle(S), t === 1), x, y);
-				else if (t === 1) drawSpr(G.drawWater((waterFrame + ((x * 3 + y * 5) & 3)) & 3, false), x, y);
+				else if (t === 1) drawSpr(G.drawWater((waterFrame + ((x * 3 + y * 5) & 3)) & 3, waterMask(S, x, y)), x, y);
 				else if (k >= K.R && k <= K.I && S.lvl[i] === 0) drawSpr(G.drawLot(k), x, y);
 				else if (t === 2 && k === 0) drawSpr(G.drawSand((x * 7 + y * 13) & 3), x, y);
-				else if (k === 0 || k === K.S || S.lvl[i] > 0) drawSpr(G.drawGrass((x * 7 + y * 13 + (x >> 2)) & 3), x, y);
+				else if (k === 0 || k === K.S || S.lvl[i] > 0) drawSpr(G.drawGrass(grassVar(x, y)), x, y);
 			}
 		}
+		// 建築投影（白天）
+		if (dk < 0.6 && G.view.shadows !== false) drawShadows(S, sm, Math.min(2 * N - 2, sMax), dMin, dMax, ox, oy, z, 0.3 * (1 - dk / 0.6));
 		// 夜晚地面壓暗
 		if (dk > 0) { ctx.fillStyle = `rgba(8,12,34,${dk * 0.55 * (night ? 0.35 : 1)})`; ctx.fillRect(0, 0, W, H); }
 		// 圖層
@@ -211,9 +214,14 @@
 					const l = S.lvl[i];
 					if (l) {
 						const style = G.STYLE_OF_ERA[S.bera[i]];
-						drawSpr(G.drawZone(k, l, style, S.vr[i] % 3), x, y);
-						const ch = G.chimneyOf(k, l, style);
-						if (ch && z > 0.35) smokes.push([x, y, ch]);
+						const big = l >= 4 ? G.bigAt(S, x, y) : null;
+						if (big) {
+							if (x === big.x + 1 && y === big.y + 1) drawSpr(G.drawZoneBig(big.k, big.lvl, big.style, big.v), big.x, big.y);
+						} else {
+							drawSpr(G.drawZone(k, l, style, S.vr[i] % 3), x, y);
+							const ch = G.chimneyOf(k, l, style);
+							if (ch && z > 0.35) smokes.push([x, y, ch]);
+						}
 						if (!G.maps.powered[i] && l && ((frameN >> 5) & 1) && z > 0.4) anims.push([x, y, 'nopower']);
 					}
 				} else if (k === K.S) {
@@ -224,6 +232,13 @@
 							drawSpr(G.drawStruct(st.type), st.x, st.y);
 							if (G.ANIM[st.type]) anims.push([st.x, st.y, st.type]);
 						}
+					}
+				} else if (k === K.ROAD && z > 0.45 && S.terr[i] !== 1) {
+					const m = G.roadMask(S, x, y);
+					if (m === 5 || m === 10) {
+						const a = (m === 5 ? x : y) % 4;
+						if (a === 0) drawSpr(G.drawStreet(m, 0, rs), x, y);
+						else if (a === 2 && rs >= 1) drawSpr(G.drawStreet(m, 1, rs), x, y);
 					}
 				} else if (S.tree[i] && k === 0) {
 					drawSpr(G.drawTrees(S.tree[i], (x * 3 + y) & 1), x, y);
@@ -260,6 +275,82 @@
 		G.night = false;
 	};
 
+	// 遠景用半解析度精靈圖（減少縮小取樣成本）
+	function lowRes(sp) {
+		if (sp.lo) return sp.lo;
+		const c2 = document.createElement('canvas');
+		c2.width = Math.max(1, Math.ceil(sp.c.width / 2)); c2.height = Math.max(1, Math.ceil(sp.c.height / 2));
+		const x = c2.getContext('2d');
+		x.imageSmoothingQuality = 'high';
+		x.drawImage(sp.c, 0, 0, c2.width, c2.height);
+		return (sp.lo = c2);
+	}
+	function waterMask(S, x, y) {
+		const land = (a, b) => a >= 0 && b >= 0 && a < N && b < N && S.terr[b * N + a] !== 1;
+		return (land(x + 1, y) ? 1 : 0) | (land(x, y + 1) ? 2 : 0) | (land(x - 1, y) ? 4 : 0) | (land(x, y - 1) ? 8 : 0);
+	}
+	function grassVar(x, y) {
+		const n = Math.sin(x * 0.21 + 1.3) * Math.cos(y * 0.17 - 0.4) + Math.sin((x + y) * 0.09 + 2.1) * 0.6 + Math.cos((x - y) * 0.13) * 0.4;
+		const v = n > 0.75 ? 2 : n > 0.1 ? 0 : n > -0.6 ? 1 : 3;
+		return v;
+	}
+	// 投影：以足跡沿太陽方向拉伸的凸包，一次填滿
+	const SUN_U = 0.9 / 40, SUN_V = -0.25 / 40;
+	function hull(pts) {
+		pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+		const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+		const lo = [], up = [];
+		for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+		for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+		up.pop(); lo.pop();
+		return lo.concat(up);
+	}
+	let shCv = null, shCtx = null;
+	function drawShadows(S, s0, s1, dMin, dMax, ox, oy, z, alpha) {
+		// 先以不透明色畫在離屏畫布（重疊不加深），再整張以半透明疊上
+		if (!shCv) { shCv = document.createElement('canvas'); shCtx = shCv.getContext('2d'); }
+		const cw = Math.ceil(W * DPR / 2), ch = Math.ceil(H * DPR / 2);
+		if (shCv.width !== cw || shCv.height !== ch) { shCv.width = cw; shCv.height = ch; } else shCtx.clearRect(0, 0, cw, ch);
+		const real = ctx;
+		const c = shCtx;
+		c.setTransform(DPR / 2, 0, 0, DPR / 2, 0, 0);
+		c.fillStyle = 'rgb(20,30,50)';
+		let any = false;
+		const add = (sp, bx, by) => {
+			const m = sp && sp.sh;
+			if (!m) return;
+			let h = m.hull;
+			if (!h) {
+				const du = m.h * SUN_U, dv = m.h * SUN_V, pts = [];
+				for (const [u, v] of [[m.u0, m.v0], [m.u1, m.v0], [m.u1, m.v1], [m.u0, m.v1]])
+					for (const [a, b] of [[u, v], [u + du, v + dv]]) pts.push([(a - b) * TW / 2, (a + b) * TH / 2]);
+				h = m.hull = hull(pts);
+			}
+			const bx0 = ox + (bx - by) * TW / 2 * z, by0 = oy + (bx + by) * TH / 2 * z;
+			c.beginPath();
+			c.moveTo(bx0 + h[0][0] * z, by0 + h[0][1] * z);
+			for (let i = 1; i < h.length; i++) c.lineTo(bx0 + h[i][0] * z, by0 + h[i][1] * z);
+			c.fill();
+			any = true;
+		};
+		for (let s = Math.max(0, s0 - 8); s <= s1; s++) {
+			const x0 = Math.max(0, s - (N - 1), Math.ceil((s + dMin - 8) / 2)), x1 = Math.min(N - 1, s, Math.floor((s + dMax + 8) / 2));
+			for (let x = x0; x <= x1; x++) {
+				const y = s - x, i = y * N + x, k = S.kind[i];
+				if (k >= K.R && k <= K.I) {
+					const l = S.lvl[i];
+					if (!l) continue;
+					const big = l >= 4 ? G.bigAt(S, x, y) : null;
+					if (big) { if (x === big.x + 1 && y === big.y + 1) add(G.drawZoneBig(big.k, big.lvl, big.style, big.v), big.x, big.y); }
+					else add(G.drawZone(k, l, G.STYLE_OF_ERA[S.bera[i]], S.vr[i] % 3), x, y);
+				} else if (k === K.S) {
+					const st = G.structAt(S, x, y);
+					if (st) { const b = G.B[st.type]; if (x === st.x + b.w - 1 && y === st.y + b.h - 1) add(G.drawStruct(st.type), st.x, st.y); }
+				}
+			}
+		}
+		if (any) { real.save(); real.setTransform(1, 0, 0, 1, 0, 0); real.globalAlpha = alpha; real.drawImage(shCv, 0, 0, W * DPR, H * DPR); real.restore(); }
+	}
 	function roadStyle(S) { return S.era >= 7 ? 3 : S.era >= 5 ? 2 : S.era >= 2 ? 1 : 0; }
 	function mixc(a, b, t) {
 		const A = G.rgb(a), B = G.rgb(b);
